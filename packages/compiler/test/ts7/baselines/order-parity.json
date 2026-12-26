@@ -19692,6 +19692,12 @@
    ],
    "diags": []
   },
+  "<repo>/tests/corpus/27105-stream-untyped-receiver.cjs": {
+   "order": [
+    "<repo>/tests/corpus/27105-stream-untyped-receiver.cjs"
+   ],
+   "diags": []
+  },
   "<repo>/tests/corpus/2711-nested-empty-record-into-index-signature.ts": {
    "order": [
     "<repo>/tests/corpus/2711-nested-empty-record-into-index-signature.ts"

@@ -2073,6 +2073,16 @@ static bool dyn_stream_names_method(const char *m) {
   }
 }
 
+/* net.Socket's own members, which a runtime stream that is no socket answers undefined. */
+static bool dyn_socket_only_name(const char *m) {
+  switch (m[0]) {
+  case 'r': return strcmp(m, "ref") == 0;
+  case 's': return strncmp(m, "set", 3) == 0 && (strcmp(m, "setNoDelay") == 0 || strcmp(m, "setKeepAlive") == 0 || strcmp(m, "setTimeout") == 0);
+  case 'u': return strcmp(m, "unref") == 0;
+  default: return false;
+  }
+}
+
 /* The tail of a boxed class instance's keyed READ, after %props and the
  * member table both missed. The instance has the members its class
  * declares and what Object.prototype gives every object; a name in neither
@@ -2094,7 +2104,11 @@ ScrDyn *scr_dyn_objinst_miss(ScrDyn *d, const ScrStr *key) {
     if (scr_exc_pending()) return NULL;
   }
   /* readable*, writable*, destroyed, closed, allowHalfOpen, bytesWritten: the stream's state cells */
-  if (scr_dyn_stream_hooks != NULL) { /* a runtime stream's state, methods and own properties */
+  /* The NAME first, the stream question only for a name a stream answers: its state cells, its methods, or any name
+   * once a program assigned a property onto some stream. */
+  if (scr_dyn_stream_hooks != NULL &&
+      (scr_dyn_stream_has_own || (key->len >= 6 && strchr("rwdcab", key->data[0]) != NULL) ||
+       (key->len == 14 && key->data[0] == '_') || dyn_stream_names_method(key->data) || dyn_socket_only_name(key->data))) {
     ScrEmitter *sem = scr_dyn_objinst_emitter(d);
     ScrDyn *v = sem != NULL ? scr_dyn_stream_hooks->get(sem, key->data, key->len) : NULL;
     if (v != NULL) return v;

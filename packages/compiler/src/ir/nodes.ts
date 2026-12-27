@@ -8736,6 +8736,11 @@ export type IrExpr =
        * is a DIVERGENCE from Node's TypeError, not a match; what it buys
        * is that the wrong value never reaches the program. */
       staticCopy?: boolean;
+      /** The ordinary properties written AFTER a spread in one object literal.
+       * The `dyn.assign` this node is the source of targets the object the
+       * literal is building, so an emitter may store the members straight into
+       * that object instead of building this one and copying it over. */
+      spreadTail?: boolean;
       type: IrType;
       loc: SrcLoc;
     }

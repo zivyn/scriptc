@@ -189,6 +189,17 @@ export function distinctKeys(keys: readonly string[]): boolean {
   return new Set(keys).size === keys.length;
 }
 
+/** `{...x, k: v}`: the `dyn.assign` whose source is the literal's own trailing
+ * properties. Answers them with their keys when each can be stored straight
+ * into the target; a `__proto__` or computed key keeps the object and the copy. */
+export function spreadTailStores(e: IrExpr & { kind: "libCall" }): { target: IrExpr; fields: { key: IrExpr; value: IrExpr }[]; keys: string[] } | null {
+  const tail = e.fn === "dyn.assign" ? e.args[1] : undefined;
+  if (tail === undefined || tail.kind !== "dynObjLit" || tail.spreadTail !== true) return null;
+  const fields = tail.fields ?? [];
+  const keys = constantLiteralKeys(fields);
+  return keys === null ? null : { target: e.args[0]!, fields, keys };
+}
+
 export function constantLiteralKeys(fields: readonly { readonly key: IrExpr }[]): string[] | null {
   const keys: string[] = [];
   for (const f of fields) {

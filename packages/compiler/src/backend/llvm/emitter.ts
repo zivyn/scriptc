@@ -62,7 +62,7 @@
  */
 import { unionCheckModule, unionCheckFunction, unionCheckValue } from "../union-check.js";
 import { ul, type UnionOf } from "./union-rep.js";
-import { constantLiteralKeys, distinctKeys } from "../kindgate.js";
+import { constantLiteralKeys, distinctKeys, spreadTailStores } from "../kindgate.js";
 import { dynRoundTripShare, storesFreshDynNumber } from "../../ir/dyn-keep.js";
 import { canonPlanOf, type CanonPlan } from "../../ir/num-canon.js";
 import { HelperNamer } from "../helper-names.js";
@@ -18187,6 +18187,21 @@ class LlEmitter {
    * a result temp joins its frame (the C `finish` shape). Unlisted
    * members refuse by name. */
   private emitLibCall(e: IrExpr & { kind: "libCall" }): LlValue {
+    const tail = spreadTailStores(e);
+    if (tail !== null) {
+      // The target is the object this literal is building: the members go straight into it, over a copied key in place.
+      const into = this.emitExpr(tail.target);
+      for (const [i, f] of tail.fields.entries()) {
+        const key = tail.keys[i]!;
+        const v = this.emitExpr(f.value);
+        this.declare(`declare ptr @scr_dyn_retain_v(ptr)`);
+        this.declare(`declare void @scr_dyn_obj_set_lit(ptr, ptr, i64, ptr)`);
+        const held = this.B.tmp();
+        this.B.line(`${held} = call ptr @scr_dyn_retain_v(ptr ${v.name})`);
+        this.B.line(`call void @scr_dyn_obj_set_lit(ptr ${into.name}, ptr ${this.cstr(key)}, i64 ${Buffer.byteLength(key, "utf8")}, ptr ${held})`);
+      }
+      return into;
+    }
     const out = this.emitLibCallRaw(e);
     // libm propagates a marker operand's NaN payload: every Math.* number result is
     // canonicalised, whichever lowering this lane picked (scr_runtime.h).

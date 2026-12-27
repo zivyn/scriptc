@@ -11305,7 +11305,7 @@ function dynObjLitRun(
       if (run.length === 0) return;
       const props = run;
       run = [];
-      fold({ kind: "dynObjLit", fields: dynObjLitFields(L, expr, props), type: DYN, loc });
+      fold({ kind: "dynObjLit", fields: dynObjLitFields(L, expr, props), type: DYN, loc, ...(acc !== null ? { spreadTail: true } : {}) });
     };
     for (const prop of expr.properties) {
       if (!ts.isSpreadAssignment(prop)) {

@@ -2,7 +2,7 @@
  * expression lands in a fresh C temp, with RC ownership tracked on the
  * emitter's frames (see the discipline comment in emitter core). */
 import { uc } from "./union-rep.js";
-import { constantLiteralKeys, distinctKeys } from "../kindgate.js";
+import { constantLiteralKeys, distinctKeys, spreadTailStores } from "../kindgate.js";
 import { type Fenced } from "../../ir/suspends.js";
 import { absentRecvMember, absentRegexRecvMember } from "./absent-recv.js";
 import { emitCoroYield } from "./emit-gen-coro.js";
@@ -4178,6 +4178,17 @@ export function emitExpr(E: CEmitter, e: IrExpr): Temp {
         // member before it evaluates the argument pack, so the nullish
         // guard runs between the receiver and the pack (see the dynInvoke
         // arm). The method string is a literal: emitting it early is free.
+        const tail = spreadTailStores(e);
+        if (tail !== null) {
+          // The target is the object this literal is building: the members go straight into it, over a copied key in place.
+          const into = E.emitExpr(tail.target);
+          for (const [i, f] of tail.fields.entries()) {
+            const bytes = Buffer.from(tail.keys[i]!, "utf8");
+            const v = E.emitExpr(f.value);
+            E.line(`scr_dyn_obj_set_lit(${into.name}, ${cStringLiteral(bytes)}, ${bytes.length}, scr_dyn_retain(${v.name}));`);
+          }
+          return into;
+        }
         const fused = dynFuse(e.fn, e.args);
         if (fused !== null) {
           const ops = fused.operands.map((a, i) => (a.type.kind === "dyn" ? emitBorrowedLocal(E, a, fused.operands.slice(i + 1)) : E.emitExpr(a)).name);
